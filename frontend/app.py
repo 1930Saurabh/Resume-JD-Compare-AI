@@ -4,6 +4,8 @@ import json
 import html
 import os
 import tempfile
+import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -29,6 +31,8 @@ from backend.services.resume_parser import parse_resume
 from backend.workflows.graph import run_resume_pilot
 from backend.services.email_generator import generate_application_email
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
 # ---------------- SESSION STATE ----------------
 
 if "analysis" not in st.session_state:
