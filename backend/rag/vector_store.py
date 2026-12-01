@@ -42,6 +42,7 @@ def create_collection():
         collection_name=COLLECTION_NAME,
         field_name="candidate_id",
         field_schema=models.PayloadSchemaType.KEYWORD,
+        wait=True,
     )
     indexes = client.get_collection(COLLECTION_NAME)
     print("QDRANT PAYLOAD INDEXES:", indexes.payload_schema)
