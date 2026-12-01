@@ -26,6 +26,7 @@ else:
     client = QdrantClient(path=QDRANT_PATH)
 
 def create_collection():
+    print("DEBUG: create_collection() CALLED")
     """Create the Qdrant collection and required payload indexes."""
 
     if not client.collection_exists(COLLECTION_NAME):
@@ -37,6 +38,7 @@ def create_collection():
             ),
         )
 
+    print("DEBUG: Creating candidate_id index...")
     # Create payload index for candidate filtering.
     client.create_payload_index(
         collection_name=COLLECTION_NAME,
