@@ -18,6 +18,7 @@ MODEL = os.getenv("GROQ_MODEL")
 
 
 
+
 def classify_skill_evidence(
     candidate: CandidateProfile,
     job: JobProfile,
@@ -254,6 +255,7 @@ def match_resume_to_job(
 
     response = client.chat.completions.create(
         model=MODEL,
+        max_completion_tokens=8192,
         messages=[
             {
                 "role": "system",
