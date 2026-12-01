@@ -26,17 +26,22 @@ else:
     client = QdrantClient(path=QDRANT_PATH)
 
 def create_collection():
-    """Create the Qdrant collection if it doesn't exist."""
+    """Create the Qdrant collection and required payload indexes."""
 
-    if client.collection_exists(COLLECTION_NAME):
-        return
+    if not client.collection_exists(COLLECTION_NAME):
+        client.create_collection(
+            collection_name=COLLECTION_NAME,
+            vectors_config=models.VectorParams(
+                size=VECTOR_SIZE,
+                distance=models.Distance.COSINE,
+            ),
+        )
 
-    client.create_collection(
+    # Create payload index for candidate filtering.
+    client.create_payload_index(
         collection_name=COLLECTION_NAME,
-        vectors_config=models.VectorParams(
-            size=VECTOR_SIZE,
-            distance=models.Distance.COSINE,
-        ),
+        field_name="candidate_id",
+        field_schema=models.PayloadSchemaType.KEYWORD,
     )
 
 
