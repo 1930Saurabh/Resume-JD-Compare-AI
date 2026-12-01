@@ -43,6 +43,8 @@ def create_collection():
         field_name="candidate_id",
         field_schema=models.PayloadSchemaType.KEYWORD,
     )
+    indexes = client.get_collection(COLLECTION_NAME)
+    print("QDRANT PAYLOAD INDEXES:", indexes.payload_schema)
 
 
 def store_resume_chunks(
