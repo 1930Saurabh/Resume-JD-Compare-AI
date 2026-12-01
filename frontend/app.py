@@ -1,10 +1,9 @@
-
 import streamlit as st
 import json
 import html
 import os
-import tempfile
 import sys
+import tempfile
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -18,21 +17,25 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-try:
-    cloud_secrets = st.secrets
-except Exception:
-    cloud_secrets = {}
+cloud_secrets = {}
 
-for key in ("GROQ_API_KEY", "GROQ_MODEL", "QDRANT_URL", "QDRANT_API_KEY"):
-    if key in cloud_secrets:
-        os.environ[key] = str(cloud_secrets[key])
+try:
+    for key in ("GROQ_API_KEY", "GROQ_MODEL", "QDRANT_URL", "QDRANT_API_KEY"):
+        if key in st.secrets:
+            cloud_secrets[key] = st.secrets[key]
+except Exception:
+    pass
+
+for key, value in cloud_secrets.items():
+    os.environ[key] = str(value)
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
 
 from backend.services.resume_parser import parse_resume
 from backend.workflows.graph import run_resume_pilot
 from backend.services.email_generator import generate_application_email
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_ROOT))
 # ---------------- SESSION STATE ----------------
 
 if "analysis" not in st.session_state:
