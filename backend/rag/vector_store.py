@@ -12,10 +12,18 @@ from backend.rag.embeddings import (
 
 COLLECTION_NAME = "resume_evidence"
 VECTOR_SIZE = 384
+
+QDRANT_URL = os.getenv("QDRANT_URL")
+QDRANT_API_KEY = os.getenv("QDRANT_API_KEY")
 QDRANT_PATH = os.getenv("QDRANT_PATH", "./qdrant_data")
 
-client = QdrantClient(path=QDRANT_PATH)
-
+if QDRANT_URL and QDRANT_API_KEY:
+    client = QdrantClient(
+        url=QDRANT_URL,
+        api_key=QDRANT_API_KEY,
+    )
+else:
+    client = QdrantClient(path=QDRANT_PATH)
 
 def create_collection():
     """Create the Qdrant collection if it doesn't exist."""
