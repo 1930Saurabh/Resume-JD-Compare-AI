@@ -1,10 +1,13 @@
 
 import streamlit as st
-import requests
 import json
 import html
+import os
+import tempfile
 
-API_URL = "http://127.0.0.1:8000"
+from dotenv import load_dotenv
+
+load_dotenv()
 
 st.set_page_config(
     page_title="ResumePilot AI",
@@ -12,6 +15,19 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed"
 )
+
+try:
+    cloud_secrets = st.secrets
+except Exception:
+    cloud_secrets = {}
+
+for key in ("GROQ_API_KEY", "GROQ_MODEL", "QDRANT_URL", "QDRANT_API_KEY"):
+    if key in cloud_secrets:
+        os.environ[key] = str(cloud_secrets[key])
+
+from backend.services.resume_parser import parse_resume
+from backend.workflows.graph import run_resume_pilot
+from backend.services.email_generator import generate_application_email
 
 # ---------------- SESSION STATE ----------------
 
@@ -294,45 +310,46 @@ if analyze:
     try:
         progress = st.progress(0, text="Starting analysis...")
 
-        # Step 1: Resume parsing
+        # Step 1: Parse the uploaded resume locally.
         with st.spinner("Extracting resume content..."):
-            response = requests.post(
-                f"{API_URL}/resume/upload",
-                files={
-                    "file": (
-                        resume_file.name,
-                        resume_file.getvalue(),
-                        resume_file.type
-                    )
-                },
-                timeout=120
-            )
-            response.raise_for_status()
-            resume_text = response.json()["extracted_text"]
+            suffix = os.path.splitext(resume_file.name)[1].lower()
+            temp_path = None
+
+            try:
+                with tempfile.NamedTemporaryFile(
+                    delete=False,
+                    suffix=suffix
+                ) as temp_file:
+                    temp_file.write(resume_file.getvalue())
+                    temp_path = temp_file.name
+
+                resume_text = parse_resume(temp_path)
+
+            finally:
+                if temp_path and os.path.exists(temp_path):
+                    os.remove(temp_path)
 
         progress.progress(20, text="Resume extracted")
 
-        # Step 2: Run the complete LangGraph workflow
+        # Step 2: Run LangGraph directly.
         with st.spinner("Running ResumePilot AI workflow..."):
-            response = requests.post(
-                f"{API_URL}/workflow/analyze",
-                json={
-                    "resume_text": resume_text,
-                    "job_description": job_description,
-                },
-                timeout=300,
+            workflow_result = run_resume_pilot(
+                resume_text=resume_text,
+                job_description=job_description,
             )
-            response.raise_for_status()
-            workflow_result = response.json()
 
-            candidate = workflow_result["candidate_profile"]
-            job = workflow_result["job_profile"]
-            matching = workflow_result["matching_result"]
-            suggestions = workflow_result["suggestions"]
+            if workflow_result.get("errors"):
+                raise ValueError(
+                    "; ".join(workflow_result["errors"])
+                )
+
+            candidate = workflow_result.get("candidate_profile")
+            job = workflow_result.get("job_profile")
+            matching = workflow_result.get("matching_result")
+            suggestions = workflow_result.get("suggestions")
             metrics = workflow_result.get("metrics", {})
 
         progress.progress(100, text="LangGraph workflow completed")
-
 
         st.session_state.analysis = {
             "candidate": candidate,
@@ -343,6 +360,9 @@ if analyze:
         }
 
         st.success("Your personalized job analysis is ready!")
+
+    except Exception as error:
+        st.error(f"Analysis failed: {error}")
 
     except requests.exceptions.ConnectionError:
         st.error(
@@ -630,29 +650,26 @@ if st.session_state.analysis:
 
             with st.spinner("Writing your personalized application email..."):
                 try:
-                    response = requests.post(
-                        f"{API_URL}/email/generate",
-                        json={
-                            "recipient": recruitment_email.strip(),
-                            "candidate_profile": candidate,
-                            "job_profile": job,
-                            "matching_result": matching,
-                        },
-                        timeout=120,
-                    )
-                    response.raise_for_status()
-
-                    result = response.json()
-                    st.session_state.generated_application_email = (
-                        result["application_email"]
-                    )
-                    st.success("Your application email is ready!")
-
-                except requests.exceptions.ConnectionError:
-                    st.error(
-                        "Cannot connect to the backend. "
-                        "Make sure FastAPI is running on port 8000."
-                    )
+                    with st.spinner("Writing your personalized application email..."):
+                        generated = generate_application_email(
+                            recipient=recruitment_email.strip(),
+                            candidate_profile=candidate,
+                            job_profile=job,
+                            matching_result=matching,
+                        )
+    
+                        email = generated["result"]
+    
+                        st.session_state.generated_application_email = (
+                            email.model_dump()
+                            if hasattr(email, "model_dump")
+                            else email
+                        )
+    
+                        st.success("Your application email is ready!")
+    
+                except Exception as error:
+                    st.error(f"Email generation failed: {error}")
 
                 except requests.exceptions.HTTPError as error:
                     try:
