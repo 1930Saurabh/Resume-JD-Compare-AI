@@ -132,6 +132,7 @@ def search_resume_evidence(
 
 def delete_candidate_chunks(candidate_id: str):
     """Delete all indexed chunks belonging to a candidate."""
+    create_collection()
 
     if not client.collection_exists(COLLECTION_NAME):
         return
